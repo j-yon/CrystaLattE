@@ -2,7 +2,9 @@
 Generate space_groups_all.json with all 564 crystallographic space group settings.
 
 Requires: gemmi, spglib, pyxtal (install with pip install gemmi spglib pyxtal)
-Output:   src/crystalatte/core/space_groups_all.json
+Output:   src/crystalatte/core/space_groups_all.json   (full table, with Wyckoff positions)
+          src/crystalatte/core/space_groups_slim.json  (same table without Wyckoff positions;
+                                                        the one SpaceGroup loads at runtime)
 
 JSON structure:
   - 564 entries keyed by normalized Hall symbol (e.g. "-P 2ybc") for every setting
@@ -241,6 +243,7 @@ def main():
         Path(__file__).parent.parent
         / "src" / "crystalatte" / "core" / "space_groups_all.json"
     )
+    slim_path = out_path.with_name("space_groups_slim.json")
 
     print("Building spglib and gemmi lookup tables...", flush=True)
     sg_to_schoen, sg_to_int_short, standard_hall_set = build_spglib_lookup()
@@ -279,13 +282,17 @@ def main():
     if failed:
         print(f"Failed ({len(failed)}): {[(h, n) for h, n, _ in failed[:5]]}", flush=True)
 
-    with open(out_path, "w") as f:
-        json.dump(result, f, indent=2)
+    slim = {
+        key: {field: value for field, value in entry.items() if field != "special_wyckoff_positions"}
+        for key, entry in result.items()
+    }
 
-    print(f"Written to {out_path}", flush=True)
     import os
-    size_mb = os.path.getsize(out_path) / (1024 * 1024)
-    print(f"File size: {size_mb:.1f} MB", flush=True)
+    for path, table in ((out_path, result), (slim_path, slim)):
+        with open(path, "w") as f:
+            json.dump(table, f, indent=2)
+        size_mb = os.path.getsize(path) / (1024 * 1024)
+        print(f"Written to {path} ({size_mb:.1f} MB)", flush=True)
 
 
 if __name__ == "__main__":
